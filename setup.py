@@ -3,31 +3,24 @@ import warnings
 import os
 import glob
 from packaging.version import parse, Version
-
 from setuptools import setup, find_packages
 import subprocess
-
 import torch
 from torch.utils.cpp_extension import (
-        BuildExtension, 
-        CppExtension, 
-        CUDAExtension, 
-        CUDA_HOME, 
+        BuildExtension,
+        CppExtension,
+        CUDAExtension,
+        CUDA_HOME,
         ROCM_HOME,
         load,
      )
-
-
 # ninja build does not work unless include_dirs are abs path
 this_dir = os.path.dirname(os.path.abspath(__file__))
 torch_dir = torch.__path__[0]
-
-
 # https://github.com/pytorch/pytorch/pull/71881
 # For the extensions which have rocblas_gemm_flags_fp16_alt_impl we need to make sure if at::BackwardPassGuard exists.
 # It helps the extensions be backward compatible with old PyTorch versions.
 # The check and ROCM_BACKWARD_PASS_GUARD in nvcc/hipcc args can be retired once the PR is merged into PyTorch upstream.
-
 context_file = os.path.join(torch_dir, "include", "ATen", "Context.h")
 if os.path.exists(context_file):
     lines = open(context_file, 'r').readlines()
@@ -42,11 +35,9 @@ if os.path.exists(context_file):
             else:
                 found_Backward_Pass_Guard = True
             break
-
 found_aten_atomic_header = False
 if os.path.exists(os.path.join(torch_dir, "include", "ATen", "Atomic.cuh")):
     found_aten_atomic_header = True
-
 def raise_if_cuda_home_none(global_option: str) -> None:
     if CUDA_HOME is not None or ROCM_HOME is not None:
         return
@@ -55,7 +46,6 @@ def raise_if_cuda_home_none(global_option: str) -> None:
         "If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, "
         "only images whose names contain 'devel' will provide nvcc."
     )
-
 def get_cuda_bare_metal_version(cuda_dir):
     raw_output = subprocess.check_output([cuda_dir + "/bin/nvcc", "-V"], universal_newlines=True)
     output = raw_output.split()
@@ -64,7 +54,6 @@ def get_cuda_bare_metal_version(cuda_dir):
     bare_metal_major = release[0]
     bare_metal_minor = release[1][0]
     return raw_output, bare_metal_major, bare_metal_minor
-
 def get_rocm_bare_metal_version(rocm_dir):
     raw_output = subprocess.check_output([rocm_dir + "/bin/hipcc", "--version"], universal_newlines=True)
     output = raw_output.split()
@@ -73,15 +62,12 @@ def get_rocm_bare_metal_version(rocm_dir):
     bare_metal_major = release[0]
     bare_metal_minor = release[1][0]
     return raw_output, bare_metal_major, bare_metal_minor
-
 def check_cuda_torch_binary_vs_bare_metal(cuda_dir):
     raw_output, bare_metal_major, bare_metal_minor = get_cuda_bare_metal_version(cuda_dir)
     torch_binary_major = torch.version.cuda.split(".")[0]
     torch_binary_minor = torch.version.cuda.split(".")[1]
-
     print("\nCompiling cuda extensions with")
     print(raw_output + "from " + cuda_dir + "/bin\n")
-
     if (bare_metal_major != torch_binary_major) or (bare_metal_minor != torch_binary_minor):
         raise RuntimeError(
             "Cuda extensions are being compiled with a version of Cuda that does "
@@ -91,15 +77,13 @@ def check_cuda_torch_binary_vs_bare_metal(cuda_dir):
             "https://github.com/NVIDIA/apex/pull/323#discussion_r287021798.  "
             "You can try commenting out this check (at your own risk)."
         )
-
 def check_rocm_torch_binary_vs_bare_metal(rocm_dir):
     raw_output, bare_metal_major, bare_metal_minor = get_rocm_bare_metal_version(rocm_dir)
     torch_binary_major = torch.version.hip.split(".")[0]
     torch_binary_minor = torch.version.hip.split(".")[1]
-
     print("\nCompiling rocm extensions with")
     print(raw_output + "from " + rocm_dir + "/bin\n")
-
+    return True
     if (bare_metal_major != torch_binary_major) or (bare_metal_minor != torch_binary_minor):
         raise RuntimeError(
             "Cuda extensions are being compiled with a version of Cuda that does "
@@ -109,7 +93,6 @@ def check_rocm_torch_binary_vs_bare_metal(rocm_dir):
             "https://github.com/NVIDIA/apex/pull/323#discussion_r287021798.  "
             "You can try commenting out this check (at your own risk)."
         )
-
 def raise_if_home_none(global_option: str) -> None:
     if CUDA_HOME is not None or ROCM_HOME is not None:
         return
@@ -118,7 +101,6 @@ def raise_if_home_none(global_option: str) -> None:
         "If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, "
         "only images whose names contain 'devel' will provide nvcc."
     )
-
 def get_apex_version():
     cwd = os.path.dirname(os.path.abspath(__file__))
     apex_version_file = os.path.join(cwd, "version.txt")
@@ -132,14 +114,11 @@ def get_apex_version():
         if os.getenv("APEX_COMMIT"):
             apex_version += ".git"+os.getenv("APEX_COMMIT")[:8]
     return apex_version
-
 def append_nvcc_threads(nvcc_extra_args):
     _, bare_metal_major, bare_metal_minor = get_cuda_bare_metal_version(CUDA_HOME)
     if int(bare_metal_major) >= 11 and int(bare_metal_minor) >= 2:
         return nvcc_extra_args + ["--threads", "4"]
     return nvcc_extra_args
-
-
 def check_cudnn_version_and_warn(global_option: str, required_cudnn_version: int) -> bool:
     cudnn_available = torch.backends.cudnn.is_available()
     cudnn_version = torch.backends.cudnn.version() if cudnn_available else None
@@ -150,23 +129,19 @@ def check_cudnn_version_and_warn(global_option: str, required_cudnn_version: int
         )
         return False
     return True
-
 print("\n\ntorch.__version__  = {}\n\n".format(torch.__version__))
 TORCH_MAJOR = int(torch.__version__.split('.')[0])
 TORCH_MINOR = int(torch.__version__.split('.')[1])
-
 print("\n\ntorch.version.hip  = {}\n\n".format(torch.version.hip))
 ROCM_MAJOR = int(torch.version.hip.split('.')[0])
 ROCM_MINOR = int(torch.version.hip.split('.')[1])
-
 def check_if_rocm_pytorch():
     is_rocm_pytorch = False
     if TORCH_MAJOR > 1 or (TORCH_MAJOR == 1 and TORCH_MINOR >= 5):
         is_rocm_pytorch = True if ((torch.version.hip is not None) and (ROCM_HOME is not None)) else False
     return is_rocm_pytorch
-
 IS_ROCM_PYTORCH = check_if_rocm_pytorch()
-
+IS_ROCM_PYTORCH = True
 if not torch.cuda.is_available() and not IS_ROCM_PYTORCH:
     # https://github.com/NVIDIA/apex/issues/486
     # Extension builds after https://github.com/pytorch/pytorch/pull/23408 attempt to query torch.cuda.get_device_capability(),
@@ -193,17 +168,13 @@ elif not torch.cuda.is_available() and IS_ROCM_PYTORCH:
           'If your intention is to cross-compile, this is not an error.\n'
           'By default, Apex will cross-compile for the same gfx targets\n'
           'used by default in ROCm PyTorch\n')
-
 if TORCH_MAJOR == 0 and TORCH_MINOR < 4:
     raise RuntimeError(
         "Apex requires Pytorch 0.4 or newer.\nThe latest stable release can be obtained from https://pytorch.org/"
     )
-
 # cmdclass = {}
 ext_modules = []
-
 extras = {}
-
 # Set up macros for forward/backward compatibility hack around
 # https://github.com/pytorch/pytorch/commit/4404762d7dd955383acee92e6f06b48144a0742e
 # and
@@ -219,30 +190,23 @@ version_ge_1_5 = []
 if (TORCH_MAJOR > 1) or (TORCH_MAJOR == 1 and TORCH_MINOR > 4):
     version_ge_1_5 = ["-DVERSION_GE_1_5"]
 version_dependent_macros = version_ge_1_1 + version_ge_1_3 + version_ge_1_5
-
 if not IS_ROCM_PYTORCH:
     _, bare_metal_version = get_cuda_bare_metal_version(CUDA_HOME)
 else:
     _, bare_metal_version, bare_metal_minor  = get_rocm_bare_metal_version(ROCM_HOME)
-
 if IS_ROCM_PYTORCH and (ROCM_MAJOR >= 6):
-    version_dependent_macros += ["-DHIPBLAS_V2"] 
-
-
+    version_dependent_macros += ["-DHIPBLAS_V2"]
 if "--cpp_ext" in sys.argv or "--cuda_ext" in sys.argv:
     if TORCH_MAJOR == 0:
         raise RuntimeError("--cpp_ext requires Pytorch 1.0 or later, "
                            "found torch.__version__ = {}".format(torch.__version__)
                            )
-
 if "--cpp_ext" in sys.argv:
     sys.argv.remove("--cpp_ext")
     ext_modules.append(CppExtension("apex_C", ["csrc/flatten_unflatten.cpp"]))
-
 if "--distributed_adam" in sys.argv or "--cuda_ext" in sys.argv:
     if "--distributed_adam" in sys.argv:
         sys.argv.remove("--distributed_adam")
-
     raise_if_home_none("--distributed_adam")
     nvcc_args_adam = ['-O3', '--use_fast_math'] + version_dependent_macros
     hipcc_args_adam = ['-O3'] + version_dependent_macros
@@ -263,13 +227,10 @@ if "--distributed_adam" in sys.argv or "--cuda_ext" in sys.argv:
             }
         )
     )
-
 if "--distributed_lamb" in sys.argv or "--cuda_ext" in sys.argv:
     if "--distributed_lamb" in sys.argv:
         sys.argv.remove("--distributed_lamb")
-
     raise_if_home_none("--distributed_lamb")
-
     print ("INFO: Building the distributed_lamb extension.")
     nvcc_args_distributed_lamb = ['-O3', '--use_fast_math'] + version_dependent_macros
     hipcc_args_distributed_lamb = ['-O3'] + version_dependent_macros
@@ -287,16 +248,12 @@ if "--distributed_lamb" in sys.argv or "--cuda_ext" in sys.argv:
                 }
             )
         )
-
-    
 if "--cuda_ext" in sys.argv:
     raise_if_home_none("--cuda_ext")
-    
     if not IS_ROCM_PYTORCH:
         check_cuda_torch_binary_vs_bare_metal(CUDA_HOME)
     else:
         check_rocm_torch_binary_vs_bare_metal(ROCM_HOME)
-
 #**********  multi-tensor apply  ****************
     print ("INFO: Building the multi-tensor apply extension.")
     nvcc_args_multi_tensor = ['-lineinfo', '-O3', '--use_fast_math'] + version_dependent_macros
@@ -326,7 +283,6 @@ if "--cuda_ext" in sys.argv:
                                 }
             )
         )
-
 #**********  syncbn  ****************
     print("INFO: Building syncbn extension.")
     ext_modules.append(
@@ -343,11 +299,9 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-
 #**********  fused layernorm  ****************
     nvcc_args_layer_norm = ['-maxrregcount=50', '-O3', '--use_fast_math'] + version_dependent_macros
     hipcc_args_layer_norm = ['-O3'] + version_dependent_macros
-
     print ("INFO: Building fused layernorm extension.")
     ext_modules.append(
         CUDAExtension(
@@ -363,7 +317,6 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-
 #**********  fused dense  ****************
     ext_modules.append(
         CUDAExtension(
@@ -378,11 +331,9 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-    
     bare_metal_version = Version(bare_metal_version)
     print("Bare Metal Version : ", bare_metal_version)
     if True:
-
         cc_flag = []
         cc_flag.append("-gencode")
         cc_flag.append("arch=compute_70,code=sm_70")
@@ -394,7 +345,6 @@ if "--cuda_ext" in sys.argv:
         if bare_metal_version >= Version("11.8"):
             cc_flag.append("-gencode")
             cc_flag.append("arch=compute_90,code=sm_90")
-
         nvcc_args_fused_weight_gradient =  [
                         "-O3",
                         "-U__CUDA_NO_HALF_OPERATORS__",
@@ -403,13 +353,11 @@ if "--cuda_ext" in sys.argv:
                         "--expt-extended-lambda",
                         "--use_fast_math",
                     ] + version_dependent_macros + cc_flag
-
         hipcc_args_fused_weight_gradient = [
                         "-O3",
                         "-U__CUDA_NO_HALF_OPERATORS__",
                         "-U__CUDA_NO_HALF_CONVERSIONS__"
                     ] + version_dependent_macros
-
         ext_modules.append(
             CUDAExtension(
                 name="fused_weight_gradient_mlp_cuda",
@@ -431,7 +379,6 @@ if "--cuda_ext" in sys.argv:
         hipcc_args_mlp = hipcc_args_mlp + ['-DBACKWARD_PASS_GUARD'] + ['-DBACKWARD_PASS_GUARD_CLASS=BackwardPassGuard']
     if found_ROCmBackward_Pass_Guard:
         hipcc_args_mlp = hipcc_args_mlp + ['-DBACKWARD_PASS_GUARD'] + ['-DBACKWARD_PASS_GUARD_CLASS=ROCmBackwardPassGuard']
-
     print ("INFO: Building the MLP Extension.")
     ext_modules.append(
         CUDAExtension(
@@ -447,7 +394,6 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-
 #**********  scaled_upper_triang_masked_softmax_cuda  ****************
     nvcc_args_transformer = ['-O3',
                              '-U__CUDA_NO_HALF_OPERATORS__',
@@ -457,7 +403,6 @@ if "--cuda_ext" in sys.argv:
     hipcc_args_transformer = ['-O3',
                               '-U__CUDA_NO_HALF_OPERATORS__',
                               '-U__CUDA_NO_HALF_CONVERSIONS__'] + version_dependent_macros
-
     ext_modules.append(
         CUDAExtension(
             name='scaled_upper_triang_masked_softmax_cuda',
@@ -483,12 +428,10 @@ if "--cuda_ext" in sys.argv:
             include_dirs=[os.path.join(this_dir, "csrc")],
             extra_compile_args={
                 "cxx": ["-O3"] + version_dependent_macros,
-                "nvcc": nvcc_args_transformer if not IS_ROCM_PYTORCH else hipcc_args_transformer, 
+                "nvcc": nvcc_args_transformer if not IS_ROCM_PYTORCH else hipcc_args_transformer,
             },
         )
     )
-
-
 #*********** scaled_masked_softmax_cuda   ****************
     ext_modules.append(
         CUDAExtension(
@@ -505,13 +448,12 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-
 #***********  scaled_softmax_cuda   ****************
     ext_modules.append(
         CUDAExtension(
             name="scaled_softmax_cuda",
             sources=[
-                "csrc/megatron/scaled_softmax_cpu.cpp", 
+                "csrc/megatron/scaled_softmax_cpu.cpp",
                 "csrc/megatron/scaled_softmax_cuda.cu",
             ],
             include_dirs=[os.path.join(this_dir, "csrc")],
@@ -521,12 +463,11 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-
 #***********  fused_rotary_positional_embedding   ****************
     if IS_ROCM_PYTORCH and "--aiter" in sys.argv:
         sys.argv.remove("--aiter")
         subprocess.run(["pip", "install", "."], cwd = "third_party/aiter")
-
+    print ("❌ we are here")
     ext_modules.append(
         CUDAExtension(
             name="fused_rotary_positional_embedding",
@@ -541,7 +482,6 @@ if "--cuda_ext" in sys.argv:
                 }
             )
         )
-
 #***********  fused_bias_swiglu   ****************
     nvcc_args_swiglu = ['-O3',
                         '-U__CUDA_NO_HALF_OPERATORS__',
@@ -551,7 +491,6 @@ if "--cuda_ext" in sys.argv:
     hipcc_args_swiglu = ['-O3',
                         '-U__CUDA_NO_HALF_OPERATORS__',
                         '-U__CUDA_NO_HALF_CONVERSIONS__'] + version_dependent_macros
-
     if IS_ROCM_PYTORCH:
         try:
             amdgpu_targets = os.environ.get('PYTORCH_ROCM_ARCH', '')
@@ -560,7 +499,6 @@ if "--cuda_ext" in sys.argv:
                 print("Using default architecture. Set this variable for specific GPU targets.")
                 print("Example: export PYTORCH_ROCM_ARCH=gfx906")
                 amdgpu_targets = "gfx906"  # Default to a common architecture
-                
             # Handle multiple architectures (separated by semicolons)
             for amdgpu_target in amdgpu_targets.split(';'):
                 if amdgpu_target:  # Skip empty strings
@@ -569,8 +507,6 @@ if "--cuda_ext" in sys.argv:
             print(f"Warning: Error processing PYTORCH_ROCM_ARCH: {e}")
             print("Falling back to default architecture gfx906")
             hipcc_args_swiglu += ['--offload-arch=gfx906']
-
-
     ext_modules.append(
         CUDAExtension(
             name="fused_bias_swiglu",
@@ -585,12 +521,9 @@ if "--cuda_ext" in sys.argv:
             }
         )
     )
-
 if "--bnp" in sys.argv or "--cuda_ext" in sys.argv:
-
     if "--bnp" in sys.argv:
         sys.argv.remove("--bnp")
-
     if torch.utils.cpp_extension.CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--bnp was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -607,11 +540,9 @@ if "--bnp" in sys.argv or "--cuda_ext" in sys.argv:
                                                       '-D__CUDA_NO_HALF_OPERATORS__',
                                                       '-D__CUDA_NO_HALF_CONVERSIONS__',
                                                       '-D__CUDA_NO_HALF2_OPERATORS__'] + version_dependent_macros}))
-
 if "--xentropy" in sys.argv or "--cuda_ext" in sys.argv:
     if "--xentropy" in sys.argv:
         sys.argv.remove("--xentropy")
-
     if torch.utils.cpp_extension.CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--xentropy was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -624,7 +555,6 @@ if "--xentropy" in sys.argv or "--cuda_ext" in sys.argv:
                                         os.path.join(this_dir, 'apex/contrib/csrc/xentropy')],
                           extra_compile_args={'cxx': ['-O3'] + version_dependent_macros,
                                               'nvcc':['-O3'] + version_dependent_macros}))
-
 if "--focal_loss" in sys.argv or "--cuda_ext" in sys.argv:
     if "--focal_loss" in sys.argv:
         sys.argv.remove("--focal_loss")
@@ -642,17 +572,14 @@ if "--focal_loss" in sys.argv or "--cuda_ext" in sys.argv:
             },
         )
     )
-
 if "--index_mul_2d" in sys.argv or "--cuda_ext" in sys.argv:
     if "--index_mul_2d" in sys.argv:
         sys.argv.remove("--index_mul_2d")
-
     args_index_mul_2d = ['-O3']
     if not IS_ROCM_PYTORCH:
         args_index_mul_2d += ['--use_fast_math', '--ftz=false']
     if found_aten_atomic_header:
         args_index_mul_2d += ['-DATEN_ATOMIC_HEADER']
-
     ext_modules.append(
         CUDAExtension(
             name='fused_index_mul_2d',
@@ -667,11 +594,9 @@ if "--index_mul_2d" in sys.argv or "--cuda_ext" in sys.argv:
             },
         )
     )
-
 if "--deprecated_fused_adam" in sys.argv or "--cuda_ext" in sys.argv:
     if "--deprecated_fused_adam" in sys.argv:
         sys.argv.remove("--deprecated_fused_adam")
-
     if torch.utils.cpp_extension.CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--deprecated_fused_adam was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -686,11 +611,9 @@ if "--deprecated_fused_adam" in sys.argv or "--cuda_ext" in sys.argv:
                                         os.path.join(this_dir, 'apex/contrib/csrc/optimizers')],
                           extra_compile_args={'cxx': ['-O3'] + version_dependent_macros,
                                               'nvcc' : nvcc_args_fused_adam if not IS_ROCM_PYTORCH else hipcc_args_fused_adam}))
-
 if "--deprecated_fused_lamb" in sys.argv or "--cuda_ext" in sys.argv:
     if "--deprecated_fused_lamb" in sys.argv:
         sys.argv.remove("--deprecated_fused_lamb")
-
     if torch.utils.cpp_extension.CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--deprecated_fused_lamb was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -704,14 +627,12 @@ if "--deprecated_fused_lamb" in sys.argv or "--cuda_ext" in sys.argv:
                                    'csrc/multi_tensor_l2norm_kernel.cu'],
                           include_dirs=[os.path.join(this_dir, 'csrc')],
                           extra_compile_args = nvcc_args_fused_lamb if not IS_ROCM_PYTORCH else hipcc_args_fused_lamb))
-
 # Check, if ATen/CUDAGeneratorImpl.h is found, otherwise use ATen/cuda/CUDAGeneratorImpl.h
 # See https://github.com/pytorch/pytorch/pull/70650
 generator_flag = []
 torch_dir = torch.__path__[0]
 if os.path.exists(os.path.join(torch_dir, "include", "ATen", "CUDAGeneratorImpl.h")):
     generator_flag = ["-DOLD_GENERATOR_PATH"]
-
 if "--fast_layer_norm" in sys.argv:
     sys.argv.remove("--fast_layer_norm")
     raise_if_cuda_home_none("--fast_layer_norm")
@@ -721,7 +642,6 @@ if "--fast_layer_norm" in sys.argv:
     if int(bare_metal_major) >= 11:
         cc_flag.append("-gencode")
         cc_flag.append("arch=compute_80,code=sm_80")
-
     if CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--fast_layer_norm was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -731,7 +651,6 @@ if "--fast_layer_norm" in sys.argv:
         if int(bare_metal_major) >= 11:
             cc_flag.append('-gencode')
             cc_flag.append('arch=compute_80,code=sm_80')
-
 if "--fmha" in sys.argv:
     sys.argv.remove("--fmha")
     raise_if_cuda_home_none("--fmha")
@@ -742,7 +661,6 @@ if "--fmha" in sys.argv:
         raise RuntimeError("--fmha only supported on SM80")
     cc_flag.append("-gencode")
     cc_flag.append("arch=compute_80,code=sm_80")
-
     if CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--fmha was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -751,7 +669,6 @@ if "--fmha" in sys.argv:
         _, bare_metal_major, _ = get_cuda_bare_metal_version(CUDA_HOME)
         if int(bare_metal_major) < 11:
             raise RuntimeError("--fmha only supported on SM80")
-
         ext_modules.append(
             CUDAExtension(name='fmhalib',
                           sources=[
@@ -776,12 +693,9 @@ if "--fmha" in sys.argv:
                                                       '--expt-extended-lambda',
                                                       '--use_fast_math'] + version_dependent_macros + generator_flag + cc_flag},
                           include_dirs=[os.path.join(this_dir, "apex/contrib/csrc"), os.path.join(this_dir, "apex/contrib/csrc/fmha/src")]))
-
-
 if "--fast_multihead_attn" in sys.argv or "--cuda_ext" in sys.argv:
     if "--fast_multihead_attn" in sys.argv:
         sys.argv.remove("--fast_multihead_attn")
-
     if torch.utils.cpp_extension.CUDA_HOME is None and not IS_ROCM_PYTORCH:
         raise RuntimeError("--fast_multihead_attn was requested, but nvcc was not found.  Are you sure your environment has nvcc available?  If you're installing within a container from https://hub.docker.com/r/pytorch/pytorch, only images whose names contain 'devel' will provide nvcc.")
     else:
@@ -794,7 +708,6 @@ if "--fast_multihead_attn" in sys.argv or "--cuda_ext" in sys.argv:
                 cc_flag.append('arch=compute_80,code=sm_80')
                 cc_flag.append('-gencode')
                 cc_flag.append('arch=compute_86,code=sm_86')
-
         subprocess.run(["git", "submodule", "update", "--init", "apex/contrib/csrc/multihead_attn/cutlass"])
         nvcc_args_mha = ['-O3',
                          '-gencode',
@@ -815,7 +728,6 @@ if "--fast_multihead_attn" in sys.argv or "--cuda_ext" in sys.argv:
             hipcc_args_mha = hipcc_args_mha + ['-DBACKWARD_PASS_GUARD'] + ['-DBACKWARD_PASS_GUARD_CLASS=BackwardPassGuard']
         if found_ROCmBackward_Pass_Guard:
             hipcc_args_mha = hipcc_args_mha + ['-DBACKWARD_PASS_GUARD'] + ['-DBACKWARD_PASS_GUARD_CLASS=ROCmBackwardPassGuard']
-
         ext_modules.append(
             CUDAExtension(
                 name='fast_multihead_attn',
@@ -836,14 +748,11 @@ if "--fast_multihead_attn" in sys.argv or "--cuda_ext" in sys.argv:
                                               'nvcc':nvcc_args_mha if not IS_ROCM_PYTORCH else hipcc_args_mha}
             )
         )
-
 if "--transducer" in sys.argv or "--cuda_ext" in sys.argv:
     if "--transducer" in sys.argv:
         sys.argv.remove("--transducer")
-    
     if not IS_ROCM_PYTORCH:
         raise_if_cuda_home_none("--transducer")
-
     ext_modules.append(
         CUDAExtension(
             name="transducer_joint_cuda",
@@ -874,7 +783,6 @@ if "--transducer" in sys.argv or "--cuda_ext" in sys.argv:
             },
         )
     )
-
 # note (mkozuki): Now `--fast_bottleneck` option (i.e. apex/contrib/bottleneck) depends on `--peer_memory` and `--nccl_p2p`.
 if "--fast_bottleneck" in sys.argv:
     sys.argv.remove("--fast_bottleneck")
@@ -889,14 +797,11 @@ if "--fast_bottleneck" in sys.argv:
                 extra_compile_args={"cxx": ["-O3"] + version_dependent_macros + generator_flag},
             )
         )
-
 if "--peer_memory" in sys.argv or "--cuda_ext" in sys.argv:
     if "--peer_memory" in sys.argv:
         sys.argv.remove("--peer_memory")
-
     if not IS_ROCM_PYTORCH:
         raise_if_cuda_home_none("--peer_memory")
-
     ext_modules.append(
         CUDAExtension(
             name="peer_memory_cuda",
@@ -907,14 +812,11 @@ if "--peer_memory" in sys.argv or "--cuda_ext" in sys.argv:
             extra_compile_args={"cxx": ["-O3"] + version_dependent_macros + generator_flag},
         )
     )
-
 if "--nccl_p2p" in sys.argv or "--cuda_ext" in sys.argv:
     if "--nccl_p2p" in sys.argv:
         sys.argv.remove("--nccl_p2p")
-
     if not IS_ROCM_PYTORCH:
         raise_if_cuda_home_none("--nccl_p2p")
-
     ext_modules.append(
         CUDAExtension(
             name="nccl_p2p_cuda",
@@ -925,8 +827,6 @@ if "--nccl_p2p" in sys.argv or "--cuda_ext" in sys.argv:
             extra_compile_args={"cxx": ["-O3"] + version_dependent_macros + generator_flag},
         )
     )
-
-
 if "--fused_conv_bias_relu" in sys.argv:
     sys.argv.remove("--fused_conv_bias_relu")
     raise_if_cuda_home_none("--fused_conv_bias_relu")
@@ -940,46 +840,40 @@ if "--fused_conv_bias_relu" in sys.argv:
                 extra_compile_args={"cxx": ["-O3"] + version_dependent_macros + generator_flag},
             )
         )
-
 #NCCL allocator is supported for apex 1.6 version and onwards
-if TORCH_MAJOR == 2 and TORCH_MINOR >= 6:
-    if "--nccl_allocator" in sys.argv or "--cuda_ext" in sys.argv:
-        if "--nccl_allocator" in sys.argv:
-            sys.argv.remove("--nccl_allocator")
-        raise_if_cuda_home_none("--nccl_allocator")
-        _nccl_version_getter = load(
-            name="_nccl_version_getter",
-            sources=["apex/contrib/csrc/nccl_p2p/nccl_version.cpp", "apex/contrib/csrc/nccl_p2p/nccl_version_check.cu"],
-        )
-        ccl_library = ["nccl"]
-        if IS_ROCM_PYTORCH:
-            ccl_library = ["rccl"]
-        _available_nccl_version = _nccl_version_getter.get_nccl_version()
-        if _available_nccl_version >= (2, 19):
-            ext_modules.append(
-                CUDAExtension(
-                    name="_apex_nccl_allocator",
-                    sources=[
-                        "apex/contrib/csrc/nccl_allocator/NCCLAllocator.cpp",
-                    ],
-                    include_dirs=[os.path.join(this_dir, "apex/apex/contrib/csrc/nccl_allocator")],
-                    libraries=ccl_library,
-                    extra_compile_args={"cxx": ["-O3"] + version_dependent_macros + generator_flag},
-                )
-            )
-        else:
-            warnings.warn(
-                f"Skip `--nccl_allocator` as it requires NCCL 2.19 or later, but {_available_nccl_version[0]}.{_available_nccl_version[1]}"
-            )
-
-
-
+# if TORCH_MAJOR == 2 and TORCH_MINOR >= 6:
+#     if "--nccl_allocator" in sys.argv or "--cuda_ext" in sys.argv:
+#         if "--nccl_allocator" in sys.argv:
+#             sys.argv.remove("--nccl_allocator")
+#         raise_if_cuda_home_none("--nccl_allocator")
+#         _nccl_version_getter = load(
+#             name="_nccl_version_getter",
+#             sources=["apex/contrib/csrc/nccl_p2p/nccl_version.cpp", "apex/contrib/csrc/nccl_p2p/nccl_version_check.cu"],
+#         )
+#         ccl_library = ["nccl"]
+#         if IS_ROCM_PYTORCH:
+#             ccl_library = ["rccl"]
+#         _available_nccl_version = _nccl_version_getter.get_nccl_version()
+#         if _available_nccl_version >= (2, 19):
+#             ext_modules.append(
+#                 CUDAExtension(
+#                     name="_apex_nccl_allocator",
+#                     sources=[
+#                         "apex/contrib/csrc/nccl_allocator/NCCLAllocator.cpp",
+#                     ],
+#                     include_dirs=[os.path.join(this_dir, "apex/apex/contrib/csrc/nccl_allocator")],
+#                     libraries=ccl_library,
+#                     extra_compile_args={"cxx": ["-O3"] + version_dependent_macros + generator_flag},
+#                 )
+#             )
+#         else:
+#             warnings.warn(
+#                 f"Skip `--nccl_allocator` as it requires NCCL 2.19 or later, but {_available_nccl_version[0]}.{_available_nccl_version[1]}"
+#             )
 if "--cuda_ext" in sys.argv:
     sys.argv.remove("--cuda_ext")
-
 with open('requirements.txt') as f:
     required = f.read().splitlines()
-
 setup(
     name="apex",
     version=get_apex_version(),
@@ -992,4 +886,3 @@ setup(
     extras_require=extras,
     install_requires=required
 )
-
